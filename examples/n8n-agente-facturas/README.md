@@ -3,8 +3,9 @@
 Un agente de n8n Agents que responde preguntas sobre facturas electrónicas UBL 2.1 ya cargadas en
 Postgres: «¿cuánto pagué en servicios en enero?», el resumen del mes, lo que no cuadra, lo que vence
 en 15 días. **Es de solo lectura:** el agente no lee facturas ni mueve archivos. Consulta lo que una
-carga anterior ya registró, así que el contenido de las facturas no llega al modelo: solo los
-totales que devuelve la herramienta.
+carga anterior ya registró. Al modelo le llega solo lo que devuelve la herramienta: totales y, al
+buscar, número, fecha, proveedor y NIT de cada factura, nunca el XML ni la ruta del archivo. Sus
+instrucciones tratan ese texto como dato, no como órdenes.
 
 La cadena completa es determinista hasta el último paso:
 

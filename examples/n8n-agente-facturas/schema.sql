@@ -21,7 +21,7 @@ CREATE TABLE documentos (
     id            BIGSERIAL PRIMARY KEY,
     ruta          TEXT NOT NULL,                -- relativa a la carpeta raíz de documentos
     sha256        CHAR(64) NOT NULL UNIQUE,     -- evita duplicados
-    tipo          TEXT NOT NULL,                -- 'factura_dian' | 'servicio_publico' | 'otro'
+    tipo          TEXT NOT NULL,                -- 'factura_ubl' (cargar.py) | 'factura_dian' | 'servicio_publico' | 'otro'
     anio_gravable SMALLINT,
     categoria_id  INT REFERENCES categorias_fiscales(id),
     proveedor_id  INT REFERENCES proveedores(id),
