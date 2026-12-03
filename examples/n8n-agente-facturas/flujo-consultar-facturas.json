@@ -1,0 +1,80 @@
+{
+  "name": "Facturas · consultar (herramienta del agente)",
+  "nodes": [
+    {
+      "id": "a1",
+      "name": "Recibir consulta",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "inputSource": "workflowInputs",
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "accion",
+              "type": "string"
+            },
+            {
+              "name": "anio",
+              "type": "number"
+            },
+            {
+              "name": "mes",
+              "type": "number"
+            },
+            {
+              "name": "texto",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a2",
+      "name": "Consultar Postgres (solo lectura)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        260,
+        300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH p AS (\n  SELECT lower(coalesce($1::jsonb->>'accion','estado')) AS accion,\n         nullif($1::jsonb->>'anio','')::numeric::int AS anio,\n         nullif($1::jsonb->>'mes','')::numeric::int AS mes,\n         nullif(trim(coalesce($1::jsonb->>'texto','')),'') AS texto\n),\nf AS (\n  SELECT f.id, f.numero, f.fecha_emision, f.fecha_vencimiento, f.subtotal, f.impuesto_total, f.total, f.pagadero,\n         f.medio_pago, f.cuadra, left(f.cufe, 12) AS cufe_inicio,\n         pr.nit AS proveedor_nit, pr.nombre AS proveedor,\n         coalesce(cd.codigo, cp.codigo, '_por-clasificar') AS categoria, d.ruta\n  FROM facturas f\n  JOIN documentos d ON d.id = f.documento_id\n  LEFT JOIN proveedores pr ON pr.id = d.proveedor_id\n  LEFT JOIN categorias_fiscales cd ON cd.id = d.categoria_id\n  LEFT JOIN categorias_fiscales cp ON cp.id = pr.categoria_id\n),\nfp AS (\n  SELECT f.* FROM f, p\n  WHERE (p.anio IS NULL OR extract(year FROM f.fecha_emision) = p.anio)\n    AND (p.mes IS NULL OR extract(month FROM f.fecha_emision) = p.mes)\n    AND (p.texto IS NULL OR f.proveedor ILIKE '%' || p.texto || '%' OR f.proveedor_nit = p.texto\n         OR f.numero ILIKE '%' || p.texto || '%' OR f.categoria ILIKE '%' || p.texto || '%')\n)\nSELECT p.accion,\n  CASE p.accion\n  WHEN 'resumen' THEN (\n    SELECT coalesce(jsonb_agg(r ORDER BY r.mes, r.categoria, r.proveedor), '[]') FROM (\n      SELECT to_char(date_trunc('month', fecha_emision), 'YYYY-MM') AS mes, categoria, proveedor,\n             count(*) AS facturas, sum(subtotal) AS subtotal, sum(impuesto_total) AS impuestos,\n             sum(total) AS total, sum(pagadero) AS pagadero\n      FROM fp GROUP BY 1, 2, 3) r)\n  WHEN 'buscar' THEN (\n    SELECT coalesce(jsonb_agg(r ORDER BY r.fecha_emision DESC), '[]') FROM (\n      SELECT * FROM fp ORDER BY fecha_emision DESC LIMIT 50) r)\n  WHEN 'renta' THEN (\n    SELECT coalesce(jsonb_agg(v), '[]') FROM v_resumen_renta_anual v WHERE p.anio IS NULL OR v.anio = p.anio)\n  WHEN 'servicios' THEN (\n    SELECT coalesce(jsonb_agg(r ORDER BY r.mes), '[]') FROM (\n      SELECT proveedor, numero, mes, fecha_vencimiento, valor_bruto, subsidios, pagadero, acueducto_m3,\n             alcantarillado_m3, energia_kwh, gas_m3, cuadra\n      FROM v_servicios_publicos_mensual\n      WHERE (p.anio IS NULL OR extract(year FROM mes) = p.anio)\n        AND (p.mes IS NULL OR extract(month FROM mes) = p.mes)) r)\n  WHEN 'pendientes' THEN jsonb_build_object(\n    'facturas_que_no_cuadran', (SELECT coalesce(jsonb_agg(jsonb_build_object('numero', numero, 'proveedor', proveedor, 'fecha', fecha_emision, 'total', total)), '[]') FROM f WHERE cuadra IS FALSE),\n    'facturas_por_clasificar', (SELECT coalesce(jsonb_agg(jsonb_build_object('numero', numero, 'proveedor', proveedor, 'nit', proveedor_nit, 'fecha', fecha_emision, 'total', total)), '[]') FROM f WHERE categoria = '_por-clasificar'),\n    'vencen_en_15_dias', (SELECT coalesce(jsonb_agg(jsonb_build_object('numero', numero, 'proveedor', proveedor, 'vence', fecha_vencimiento, 'pagadero', pagadero)), '[]') FROM f WHERE fecha_vencimiento BETWEEN current_date AND current_date + 15),\n    'errores_ultimos_30_dias', (SELECT coalesce(jsonb_agg(jsonb_build_object('cuando', ocurrido_en, 'flujo', flujo_nombre, 'nodo', nodo, 'mensaje', left(mensaje, 200)) ORDER BY ocurrido_en DESC), '[]') FROM errores_flujos WHERE NOT coalesce(es_prueba, false) AND ocurrido_en > now() - interval '30 days'))\n  ELSE jsonb_build_object(\n    'facturas', (SELECT count(*) FROM f),\n    'primera', (SELECT min(fecha_emision) FROM f),\n    'ultima', (SELECT max(fecha_emision) FROM f),\n    'proveedores', (SELECT count(*) FROM proveedores),\n    'categorias', (SELECT jsonb_agg(codigo ORDER BY codigo) FROM categorias_fiscales),\n    'acciones', 'estado | resumen | buscar | renta | servicios | pendientes')\n  END AS resultado\nFROM p;",
+        "options": {
+          "queryReplacement": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "<POSTGRES_CREDENTIAL_ID>",
+          "name": "<POSTGRES_CREDENTIAL>"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Recibir consulta": {
+      "main": [
+        [
+          {
+            "node": "Consultar Postgres (solo lectura)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}
