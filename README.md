@@ -94,6 +94,9 @@ factura = leer("adjunto.zip")      # el contrato Invoice
 factura.cuadra(), factura.problemas()
 ```
 
+Para hacerle preguntas a las tablas desde n8n, con las tablas cargadas en Postgres, hay una plantilla
+de agente lista para importar: [`examples/n8n-agente-facturas/`](examples/n8n-agente-facturas/).
+
 ## Plugin de Claude Code
 
 La carpeta [`plugin/`](plugin/) es un **plugin de Claude Code**, con una sola skill:
