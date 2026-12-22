@@ -172,6 +172,8 @@ sintéticas y un hook bloquea cualquier documento fuera de `tests/fixtures/`.
 
 Los cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 
+**Did this help you?** Tell me what worked and what did not: [open an issue](https://github.com/CSalcedoDataBI/ubl-star/issues/new/choose). Spanish is welcome too.
+
 ## Licencia
 
 MIT. Solo dependencias con licencia permisiva (MIT / Apache-2.0 / BSD / PSF); nada AGPL ni GPL.
